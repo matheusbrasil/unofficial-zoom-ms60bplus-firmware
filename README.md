@@ -74,8 +74,9 @@ Not tested:
 ## How this was made
 
 The firmware was studied offline, from the official updater and a backup of the test pedal. Each change was built
-with TI's C6000 compiler and checked byte by byte before it went to the pedal. The analysis notes are not part of
-this repository.
+with TI's C6000 compiler and checked byte by byte before it went to the pedal. The full analysis is published
+separately in [firmware-ms60bplus-analysis](https://github.com/matheusbrasil/firmware-ms60bplus-analysis): how the firmware works, the safe
+way to change it, how to add features (these phases are its worked examples), and the tools.
 
 ## Credits
 
