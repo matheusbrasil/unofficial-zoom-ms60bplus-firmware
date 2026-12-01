@@ -34,20 +34,19 @@ def fail(msg):
 
 
 def find_container(exe):
-    """The firmware container inside an updater: header text, then slots of 0x50 bytes at +0x68 (name[4], then
-    the section's offset inside the container first)."""
+    """The firmware container inside an updater: a 0x100-byte header (text, then slots of 0x50 bytes from +0x68:
+    name[4], offset in the container, length incl. the section header, flash address, flash length; spaces from
+    +0xE0), followed by the sections. Slots start before +0xE0 only; the first section header follows at +0x100."""
     i = exe.find(HEADER)
     if i < 0 or exe.find(HEADER, i + 1) >= 0:
         fail('firmware container not found exactly once in the updater')
-    slots, k = {}, 0
-    while True:
-        s = i + 0x68 + 0x50 * k
+    slots = {}
+    for s in range(i + 0x68, i + 0xE0, 0x50):
         name = exe[s:s + 4]
         if not (name.isalpha() and name.isupper()):
             break
         fo, fl = struct.unpack_from('<II', exe, s + 4)
         slots[name.decode()] = (fo, fl)
-        k += 1
     if 'MAIN' not in slots:
         fail('no MAIN section in the container')
     return i, slots
