@@ -1,0 +1,17 @@
+# Never commit ZOOM's files or anything built from them
+*.exe
+*.bin
+*.ais
+*.ZD2
+*.ZIC
+*.ZIR
+*.zir
+*.wav
+*.WAV
+*.out
+*.obj
+*.o
+*.map
+*.dis
+__pycache__/
+*.pyc
