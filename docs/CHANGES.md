@@ -5,7 +5,8 @@ change lives in the MAIN section; the bootloader, INFO, settings and file system
 its exact length: new code goes into regions that are never executed in 1.20, so nothing moves.
 
 `patcher/patch_8d.json` holds 20 runs of our own bytes (1,200 B in total) plus 4 references to MS-80IR+ menu
-pictures (2,040 B), which the patcher copies from your own MS-80IR+ 1.10 updater.
+pictures (2,040 B), which the patcher copies from your own MS-80IR+ 1.10 updater. `patcher/patch_8e2.json` is
+applied on top for firmware 8E2: 6 sections of our own code and data (1,543 B) and 15 small edits (37 B).
 
 ## Phase 5: USB audio interface
 
@@ -52,6 +53,31 @@ effects (ids 0x0900A002-4, SFX group, class 0x80) need their .ZIR, and the amp's
 | c01c3d18 | 3 | Effect library budget check: `CALLP c01cdbc4` -> `cand_load`. A second CUSTOMIR in a chain reads as load ~1000, so the stock 270 budget check refuses it. Changing the existing CUSTOMIR slot to another CUSTOMIR stays allowed. |
 
 Sources: `src/phase8d-customir/` (`irpatch8d.c`, `cand.asm`, `scan.asm`, `stub.asm`, `link.cmd`).
+
+## Phase 8E2: MENU > LIGHT COLOR (fixed backlight colour)
+
+The display backlight is an RGB LED. Stock 1.20 sets its colour through one function, c022e780(0, colour), with
+a 16-colour palette: an effect slot shows its effect type's colour, menus show white, and the tuner shows green in
+tune and white otherwise. MENU > BACKLIGHT (NORMAL/BRIGHT) only picks the brightness. 8E2 adds one MENU item,
+LIGHT COLOR, right after BACKLIGHT: AUTO (stock behaviour) or one of WHITE, RED, ORANGE, YELLOW, GREEN, CYAN,
+TEAL, BLUE, VIOLET, PINK. A fixed colour is used everywhere except the tuner, at the brightness BACKLIGHT sets.
+The choice is kept in settings field 18, which 1.20 reserves but never uses, and is saved by the firmware's own
+settings check.
+
+| Address | Bytes | Change |
+|---|---|---|
+| c01dc4a0 | 224 | `led_color` (substitutes the chosen colour unless the colour is 0 = off), the item's get/set/key/draw handlers. Placed in helpers of the WAV import driver, which have had no callers since 8D. Source: `src/phase8e-lightcolor/ledcolor.c`. |
+| c01dc580, c01dc60c, c01dc640 | 139 + 36 + 32 | Colour table, value names and title; the item descriptor; the switch case that returns it. Same dead region. |
+| c01dc720, c01dcb20 | 1020 + 92 | The item's 78x77 picture and 40x45 label (our own drawing, `gen_data.py`); the new 23-entry MENU list. Dead WAV parser helpers. |
+| c01f2441, c01f2481, c01f26e1, c0221279, c0221d3d, c0226741, c0226755 | 3 each | The seven non-tuner calls to c022e780 now call `led_color`. The tuner's two calls (c0207614, c0207620) and the backlight-off call (c022e8c0) are unchanged. |
+| c0294fa4 | 3 | MENU item switch: id 15 (an empty slot) -> LIGHT COLOR. |
+| c0208055/58, c02084c5/c8, c02085b5/b8 | 2 each | The three MENU list references point to the new list. |
+| c029a0b9 | 1 | Initial MENU list length (in the compressed .cinit data) 22 -> 23. |
+
+Tested on the pedal: every colour name matches its colour, a fixed colour holds across effect types and the MENU,
+NORMAL/BRIGHT changes its brightness, the tuner keeps white/green and the fixed colour returns after it, and the
+choice survives a power cycle. (Phase 8E called the first value DYNAMIC, which did not fit the screen; 8E2 is the
+same with AUTO.)
 
 ## Checks
 

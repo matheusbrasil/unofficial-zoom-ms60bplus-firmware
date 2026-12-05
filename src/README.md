@@ -11,5 +11,8 @@ expect a local working tree and are kept for reference. To make the test updater
   own MS-80IR+ updater.
 - `phase8d-customir/`: `ir_gate`, `ir_load` and the cabinet gain table (`irpatch8d.c`), `cand_load` (`cand.asm`),
   `cir_in_chain` (`scan.asm`), the import stub (`stub.asm`).
+- `phase8e-lightcolor/`: MENU > LIGHT COLOR (`ledcolor.c`: the colour wrapper, the item's handlers and
+  descriptor, the 23-entry MENU list). `gen_data.py` draws the item's label and picture from our own 5x7 font and
+  writes `leddata.asm`; no ZOOM graphics.
 
 MIT license (see `LICENSE`). FOR TESTING ONLY.

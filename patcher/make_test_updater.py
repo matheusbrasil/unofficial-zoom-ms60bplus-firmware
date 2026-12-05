@@ -6,12 +6,15 @@ FOR TESTING ONLY. Unofficial, not made or supported by ZOOM. It can make your pe
 This repository contains no ZOOM code. You supply ZOOM's own official updaters, downloaded from zoom.co.jp:
   1. ZOOM_MS-60B Plus_System_v1.20_Updater.exe      (the firmware that gets patched)
   2. ZOOM_MS-80IR Plus_System_v1.10_Updater.exe     (only its four USB menu pictures are reused)
-The script checks both files by SHA-256, applies the changes in patch_8d.json (our own code and data, about
-1.2 KB) to the MS-60B+ firmware image, and writes a copy of the MS-60B+ updater carrying the patched image. The
-result is checked by SHA-256 against the build that was tested on a real pedal. Nothing is sent to the pedal:
-you run the resulting updater yourself, exactly like ZOOM's own (see README.md).
+The script checks both files by SHA-256, applies our own code and data to the MS-60B+ firmware image, and writes
+a copy of the MS-60B+ updater carrying the patched image. The result is checked by SHA-256 against the build that
+was tested on a real pedal. Nothing is sent to the pedal: you run the resulting updater yourself, exactly like
+ZOOM's own (see README.md).
 
-  python make_test_updater.py MS60B_UPDATER.exe MS80IR_UPDATER.exe OUT.exe
+  python make_test_updater.py [--8d] MS60B_UPDATER.exe MS80IR_UPDATER.exe OUT.exe
+
+Default: firmware 8E2 (patch_8d.json, then patch_8e2.json: adds MENU > LIGHT COLOR).
+--8d:    the previous firmware 8D only (patch_8d.json).
 
 Python 3.8+, standard library only.
 """
@@ -95,11 +98,18 @@ def offset_fn(img):
 
 
 def main():
-    if len(sys.argv) != 4:
+    args = sys.argv[1:]
+    name = 'patch_8e2.json'
+    if args[:1] == ['--8d']:
+        name, args = 'patch_8d.json', args[1:]
+    if len(args) != 3:
         sys.exit(__doc__)
-    p60, p80, out_path = sys.argv[1:]
-    spec = json.load(open(os.path.join(HERE, 'patch_8d.json'), encoding='utf-8'))
-    base, want = spec['base'], spec['result']
+    p60, p80, out_path = args
+    chain = [json.load(open(os.path.join(HERE, name), encoding='utf-8'))]
+    while 'extends' in chain[0]:          # apply the parent phase first
+        chain.insert(0, json.load(open(os.path.join(HERE, chain[0]['extends']), encoding='utf-8')))
+    base, want = chain[0]['base'], chain[-1]['result']
+    print('Building:', chain[-1]['name'])
     if os.path.exists(out_path):
         fail('%s already exists; choose a new output name' % out_path)
 
@@ -120,16 +130,17 @@ def main():
         fail('firmware image inside an updater is not the expected one')
 
     off, off80 = offset_fn(img), offset_fn(img80)
-    for c in spec['copy_from_ms80irplus']:
-        n = c['len']
-        d, s = off(int(c['addr'], 16), n), off80(int(c['ms80irplus_addr'], 16), n)
-        img[d:d + n] = img80[s:s + n]
-    for r in spec['patch']:
-        b = bytes.fromhex(r['bytes'])
-        d = off(int(r['addr'], 16), len(b))
-        img[d:d + len(b)] = b
-    if sha(img) != want['main_sha256']:
-        fail('patched image does not match the tested build')
+    for spec in chain:
+        for c in spec.get('copy_from_ms80irplus', []):
+            n = c['len']
+            d, s = off(int(c['addr'], 16), n), off80(int(c['ms80irplus_addr'], 16), n)
+            img[d:d + n] = img80[s:s + n]
+        for r in spec['patch']:
+            b = bytes.fromhex(r['bytes'])
+            d = off(int(r['addr'], 16), len(b))
+            img[d:d + len(b)] = b
+        if sha(img) != spec['result']['main_sha256']:
+            fail('patched image does not match the tested build (%s)' % spec['name'])
 
     # MAIN section: same length; the header carries a big-endian byte sum of the used body at +0xFC
     out = bytearray(e60)
